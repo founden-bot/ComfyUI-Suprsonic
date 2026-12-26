@@ -1,0 +1,13 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "ComfyUI-Suprsonic Custom Nodes (Video Download, Transcripts, Watch, Ad Breakdown & Scrape)",
+  "description": "Zero-dependency ComfyUI custom nodes for downloading YouTube, TikTok, Instagram Reels, Facebook, and X videos, extracting transcripts/SRT subtitles, watching video frames, breaking down ads, and scraping webpages on cloud GPU servers (RunPod, Modal, Vast.ai, AWS) without datacenter IP blocks.",
+  "folders": [
+    "."
+  ],
+  "excludeFolders": [
+    ".git",
+    "__pycache__",
+    ".pytest_cache"
+  ]
+}
