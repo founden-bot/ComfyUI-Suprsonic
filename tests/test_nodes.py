@@ -6,6 +6,7 @@ import io
 import json
 import os
 import sys
+import types
 import urllib.error
 from pathlib import Path
 from unittest import mock
@@ -71,7 +72,62 @@ def test_resolve_api_key_missing_guides_to_uvx_login(tmp_path: Path, monkeypatch
         nodes.resolve_api_key()
 
 
-def test_video_download_polls_and_saves_file(tmp_path: Path) -> None:
+@pytest.fixture
+def comfy_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """ComfyUI's own output folder, as its `folder_paths` module names it."""
+    output = tmp_path / "ComfyUI" / "output"
+    output.mkdir(parents=True)
+    monkeypatch.setitem(
+        sys.modules, "folder_paths", types.SimpleNamespace(get_output_directory=lambda: str(output))
+    )
+    return output.resolve()
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "/etc/cron.d",
+        "~/x",
+        "~root",
+        "..",
+        "../x",
+        "a/../../x",
+        "a\\..\\..\\x",
+        "C:\\Windows",
+        "C:x",
+        "\\\\host\\share",
+        "\\x",
+        "a:stream",
+        "a\0b",
+    ],
+)
+def test_output_dir_never_leaves_the_output_folder(bad: str, comfy_output: Path) -> None:
+    with mock.patch("urllib.request.urlopen") as urlopen, pytest.raises(ValueError, match="output_dir"):
+        nodes.SuprsonicVideoDownload().download(url="https://youtu.be/x", output_dir=bad, api_key="omk_test")
+    urlopen.assert_not_called()  # Refused before a credit is spent.
+    assert list(comfy_output.rglob("*")) == []  # And before a folder is made.
+
+
+def test_output_dir_refuses_a_link_that_leads_outside(tmp_path: Path, comfy_output: Path) -> None:
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (comfy_output / "suprsonic").mkdir()
+    (comfy_output / "suprsonic" / "link").symlink_to(outside, target_is_directory=True)
+    with pytest.raises(ValueError, match="outside"):
+        nodes._output_path("link/new", "a.mp4")
+    (comfy_output / "suprsonic" / "a.mp4").symlink_to(outside / "a.mp4")
+    with pytest.raises(ValueError, match="outside"):
+        nodes._output_path("", "a.mp4")
+    assert list(outside.iterdir()) == []
+
+
+def test_output_dir_is_a_folder_inside_output_suprsonic(comfy_output: Path) -> None:
+    assert nodes._output_path("", "a.mp4") == comfy_output / "suprsonic" / "a.mp4"
+    assert nodes._output_path("clips/today", "a.mp4") == comfy_output / "suprsonic" / "clips" / "today" / "a.mp4"
+    assert nodes._safe_filename("../../x", "mp4/../../sh") == "x.mp4sh"
+
+
+def test_video_download_polls_and_saves_file(comfy_output: Path) -> None:
     responses = [
         _FakeResponse(json.dumps({"success": True, "data": {"job_id": "vdl_123", "status": "processing"}}).encode()),
         _FakeResponse(
@@ -95,11 +151,11 @@ def test_video_download_polls_and_saves_file(tmp_path: Path) -> None:
         video_path, download_url, title, duration, meta = node.download(
             url="https://www.youtube.com/watch?v=jNQXAC9IVRw",
             quality="720p",
-            output_dir=str(tmp_path),
+            output_dir="clips",
             api_key="omk_test",
         )
     saved = Path(video_path)
-    assert saved.exists()
+    assert saved == comfy_output / "suprsonic" / "clips" / "Demo_Clip.mp4"
     assert saved.read_bytes() == b"FAKE_MP4_BYTES"
     assert download_url == "https://cdn.suprsonic.ai/files/demo.mp4"
     assert title == "Demo Clip!"

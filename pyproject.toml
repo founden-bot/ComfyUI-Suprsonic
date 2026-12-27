@@ -1,7 +1,7 @@
 [project]
 name = "comfyui-suprsonic"
 description = "ComfyUI custom nodes for downloading YouTube, TikTok, Instagram, Facebook, and X videos, transcribing audio, watching video frames, breaking down ads, and scraping webpages on cloud GPU servers without datacenter IP blocks."
-version = "0.1.0"
+version = "0.1.1"
 license = { file = "LICENSE" }
 dependencies = []
 

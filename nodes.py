@@ -17,11 +17,11 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 DEFAULT_BASE_URL = "https://suprsonic.ai"
-CLIENT_USER_AGENT = "ComfyUI-Suprsonic/0.1.0"
+CLIENT_USER_AGENT = "ComfyUI-Suprsonic/0.1.1"
 KEY_URL = "https://suprsonic.ai/get-api-key?utm_source=github&utm_medium=comfyui"
 PACK_URL = "https://suprsonic.ai/get-api-key?buy_pack=starter_500&sent_by=api_402&utm_source=github&utm_medium=comfyui"
 DEFAULT_TIMEOUT_SECONDS = 90
@@ -123,19 +123,44 @@ def _extract_data(envelope: dict[str, Any]) -> dict[str, Any]:
 def _safe_filename(title: str | None, ext: str) -> str:
     clean = re.sub(r"[^A-Za-z0-9._-]+", "_", (title or "suprsonic_video").strip()).strip("._")
     clean = (clean or "suprsonic_video")[:80]
-    ext_clean = ext.lstrip(".").lower() or "mp4"
+    ext_clean = re.sub(r"[^a-z0-9]+", "", ext.lower())[:8] or "mp4"
     return f"{clean}.{ext_clean}"
 
 
-def _default_output_dir() -> Path:
+def _output_root() -> Path:
+    """The one folder this node writes under: ComfyUI's own output folder."""
     try:
         import folder_paths  # type: ignore[import-not-found]
+    except ImportError:  # Imported outside ComfyUI (a script, the tests).
+        return Path(tempfile.gettempdir()).resolve() / "comfyui-output"
+    return Path(folder_paths.get_output_directory()).resolve()
 
-        base = Path(folder_paths.get_input_directory()) / "suprsonic"
-    except Exception:
-        base = Path(tempfile.gettempdir()) / "comfyui-suprsonic"
-    base.mkdir(parents=True, exist_ok=True)
-    return base
+
+def _output_path(subfolder: str, filename: str) -> Path:
+    """Where a file is saved: <ComfyUI output>/suprsonic/<subfolder>/<filename>, never anywhere else.
+
+    A workflow is somebody else's file, so its `subfolder` is untrusted: absolute paths, drive letters, `~` and
+    parent segments are refused by name, for both POSIX and Windows, and the resolved path (links followed) has to be
+    inside the output folder. Creates nothing: the folder is made when the file is written.
+    """
+    wanted = (subfolder or "").strip()
+    parts = PureWindowsPath(wanted).parts  # Splits on both / and \\, on every system.
+    if (
+        PurePosixPath(wanted).is_absolute()
+        or PureWindowsPath(wanted).anchor
+        or wanted.startswith("~")
+        or ".." in parts
+        or any(ch in wanted for ch in (":", "\0"))
+    ):
+        raise ValueError(
+            "output_dir must be a folder name inside ComfyUI's output/suprsonic folder, such as `clips` or "
+            f"`clips/today`. Absolute paths and `..` are refused: {wanted!r}"
+        )
+    root = _output_root()
+    target = root.joinpath("suprsonic", *parts, filename).resolve()
+    if not target.is_relative_to(root):
+        raise ValueError(f"output_dir leads outside ComfyUI's output folder: {wanted!r}")
+    return target
 
 
 def _download_file(download_url: str, target_path: Path, timeout: int = 180) -> Path:
@@ -171,7 +196,7 @@ def _lines_to_srt(lines: list[dict[str, Any]]) -> str:
 
 
 class SuprsonicVideoDownload:
-    """Download a public YouTube, TikTok, Instagram, Facebook, or X video to disk on cloud GPU servers."""
+    """Download a public YouTube, TikTok, Instagram, Facebook, or X video into ComfyUI's output/suprsonic folder."""
 
     CATEGORY = "Suprsonic/Video"
     RETURN_TYPES = ("STRING", "STRING", "STRING", "FLOAT", "STRING")
@@ -186,7 +211,15 @@ class SuprsonicVideoDownload:
                 "quality": (["720p", "1080p", "480p", "audio"], {"default": "720p"}),
             },
             "optional": {
-                "output_dir": ("STRING", {"default": "", "multiline": False}),
+                "output_dir": (
+                    "STRING",
+                    {
+                        "default": "",
+                        "multiline": False,
+                        "placeholder": "clips",
+                        "tooltip": "A folder inside ComfyUI's output/suprsonic folder. Absolute paths and .. are refused.",
+                    },
+                ),
                 "api_key": ("STRING", {"default": "", "multiline": False}),
             },
         }
@@ -201,6 +234,7 @@ class SuprsonicVideoDownload:
         target_url = (url or "").strip()
         if not target_url:
             raise ValueError("Provide a public video URL (YouTube, TikTok, Instagram, Facebook, X, etc.).")
+        _output_path(output_dir, "check.mp4")  # A refused folder fails here, before a credit is spent.
         key = resolve_api_key(api_key)
         body: dict[str, Any] = {"url": target_url}
         if quality == "audio":
@@ -233,9 +267,7 @@ class SuprsonicVideoDownload:
         ext = "mp3" if quality == "audio" else str(data.get("ext") or "mp4")
         title = str(data.get("title") or "suprsonic_video")
         duration = float(data.get("duration") or data.get("duration_seconds") or 0.0)
-        dest_dir = Path(output_dir.strip()).expanduser() if output_dir.strip() else _default_output_dir()
-        filename = _safe_filename(title, ext)
-        file_path = _download_file(download_url, dest_dir / filename)
+        file_path = _download_file(download_url, _output_path(output_dir, _safe_filename(title, ext)))
         return (str(file_path), download_url, title, duration, json.dumps(data, ensure_ascii=False))
 
 

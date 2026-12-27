@@ -4,7 +4,7 @@ Custom nodes for **ComfyUI** that download YouTube, TikTok, Instagram Reels, Fac
 
 ## Why this exists
 
-When you run ComfyUI on **RunPod, Modal, Vast.ai, AWS, or Docker**, `yt-dlp` and standard web fetchers get blocked by YouTube (`Sign in to confirm you're not a bot`), TikTok, Instagram, and Cloudflare. **ComfyUI-Suprsonic** routes those fetches through Suprsonic's API and drops the local `.mp4` / `.mp3` file directly into ComfyUI's input directory so you can connect `video_path` straight into VideoHelperSuite (`VHS_LoadVideoPath`), Wan, LivePortrait, MuseTalk, Wav2Lip, or LLM prompt nodes.
+When you run ComfyUI on **RunPod, Modal, Vast.ai, AWS, or Docker**, `yt-dlp` and standard web fetchers get blocked by YouTube (`Sign in to confirm you're not a bot`), TikTok, Instagram, and Cloudflare. **ComfyUI-Suprsonic** routes those fetches through Suprsonic's API and drops the local `.mp4` / `.mp3` file into ComfyUI's `output/suprsonic` folder (never anywhere else on the server) so you can connect `video_path` straight into VideoHelperSuite (`VHS_LoadVideoPath`), Wan, LivePortrait, MuseTalk, Wav2Lip, or LLM prompt nodes.
 
 Zero extra Python dependencies: uses Python stdlib only, so it never conflicts with your PyTorch or CUDA environment.
 
