@@ -10,6 +10,11 @@ Zero extra Python dependencies: uses Python stdlib only, so it never conflicts w
 
 ## Install
 
+**Option 1 (recommended): 1-click via ComfyUI Manager**
+Open **ComfyUI Manager -> Custom Nodes Manager**, search for **`Suprsonic`**, click **Install**, and restart ComfyUI. (Officially listed in `Comfy-Org/ComfyUI-Manager`.)
+
+**Option 2: Git clone (RunPod, Modal, Vast.ai, AWS, Docker, or local)**
+
 ```bash
 cd ComfyUI/custom_nodes
 git clone https://github.com/founden-bot/ComfyUI-Suprsonic.git
