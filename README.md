@@ -42,7 +42,7 @@ Or export `SUPRSONIC_API_KEY=omk_...` from [suprsonic.ai/get-api-key](https://su
 | **Suprsonic: Ad Creative Breakdown** | `Suprsonic/Video` | `hook`, `script`, `scenes_json`, `breakdown_json` | 8 cr |
 | **Suprsonic: Scrape Webpage to Markdown** | `Suprsonic/Web` | `markdown`, `title`, `metadata_json` | 1-2 cr |
 
-Failed calls cost **0 credits**. Start free with 25 credits, or buy one-time non-expiring packs starting at **$9 for 500 credits** (~166 video downloads) at [suprsonic.ai/integrations/comfyui](https://suprsonic.ai/integrations/comfyui).
+Failed calls cost **0 credits**. Start free with 25 credits, or buy one-time packs, valid for 12 months, starting at **$9 for 500 credits** (~166 video downloads) at [suprsonic.ai/integrations/comfyui](https://suprsonic.ai/integrations/comfyui).
 
 ## License
 

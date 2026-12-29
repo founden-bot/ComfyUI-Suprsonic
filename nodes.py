@@ -99,7 +99,7 @@ def _api_request(
         if exc.code == 402:
             raise RuntimeError(
                 f"Suprsonic credits exhausted (HTTP 402): {detail}. "
-                f"Buy a $9 Starter Pack (500 non-expiring credits, no subscription): {payment_url}"
+                f"Buy a $9 Starter Pack (500 prepaid credits, no subscription): {payment_url}"
             ) from exc
         if exc.code == 401:
             raise RuntimeError(
